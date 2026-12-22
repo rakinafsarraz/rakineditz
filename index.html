@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAKIN EDITZ</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 80% 0,#8B5CF633,transparent 45%),#09090D;color:#fff;font:16px/1.5 system-ui,sans-serif}
+nav,.card{background:#191522b3;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid #8B5CF640;border-radius:18px;box-shadow:inset 0 1px #ffffff14,0 8px 24px #0006}
+nav{position:sticky;top:8px;z-index:2;margin:8px;padding:10px 14px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+a{color:#fff;text-decoration:none}main{max-width:1000px;margin:auto;padding:12px;animation:f .35s}@keyframes f{from{opacity:0}}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}.card{padding:14px;margin-bottom:12px;overflow-wrap:anywhere}
+img{max-width:100%;border-radius:12px}.av{width:72px;height:72px;object-fit:cover;border-radius:50%}
+input,textarea,select,button,.btn{font:inherit;color:#fff;background:#191522;border:1px solid #8B5CF666;border-radius:12px;padding:10px;min-height:44px;max-width:100%}
+input,textarea,select{width:100%;margin:4px 0}button,.btn{cursor:pointer;display:inline-block;transition:.2s}.main{background:#8B5CF6}button:active{transform:scale(.97)}
+p,small{color:#A1A1AA}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<nav id="nav"></nav><main id="app">Loading…</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Public values only. Never put the service_role key here.
+const URL_='https://guqimdoolqwhcttetnvv.supabase.co', KEY='sb_publishable_DgVTd3YYmWJllrjI-WAv4A_Ec7j1LN9';
+const db=supabase.createClient(URL_,KEY);
+let me=null,site={name:'RAKIN EDITZ',tagline:'Create. Share. Discover.',links:[]};
+const $=s=>document.querySelector(s);
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const admin=()=>me?.role==='SUPER_ADMIN';
+const run=async q=>{const{data,error}=await q;if(error){alert(error.message);throw error}return data};
+const links=l=>(l||[]).filter(x=>/^https:\/\//i.test(x.url)).map(x=>`<a class="btn" href="${e(x.url)}" target="_blank" rel="noopener">${e(x.label)}</a>`).join(' ');
+const parse=t=>t.split('\n').map(s=>s.trim().match(/^(.+?)\s+(https:\/\/\S+)$/)).filter(Boolean).map(m=>({label:m[1],url:m[2]}));
+const lines=l=>(l||[]).map(x=>x.label+' '+x.url).join('\n');
+const card=r=>`<a class="card" href="#r/${r.id}">${r.thumb_url?`<img src="${e(r.thumb_url)}" loading="lazy" alt="">`:''}<h3>${e(r.title)}</h3><small>${e(r.category)}, ${r.downloads} downloads${r.visible?'':' (hidden)'}</small></a>`;
+const size=n=>(n/1048576).toFixed(2)+' MB';
+async function upload(bucket,file,folder){
+  const path=`${folder}/${crypto.randomUUID()}.${file.name.split('.').pop().toLowerCase()}`;
+  await run(db.storage.from(bucket).upload(path,file));return path;
+}
+async function image(file){
+  if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>3145728){alert('Use PNG, JPG or WebP under 3 MB');throw 0}
+  return db.storage.from('media').getPublicUrl(await upload('media',file,me.id)).data.publicUrl;
+}
+function form(id,fn){const f=$(id);if(f)f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('button');b.disabled=true;try{await fn(f.elements,f)}finally{b.disabled=false}}}
+async function report(type,id){
+  if(!me)return alert('Log in to report');
+  const reason=prompt('What is wrong?');if(!reason)return;
+  await run(db.from('reports').insert({target_type:type,target_id:id,reason}));alert('Report sent');
+}
+
+const views={
+async home(){
+  const all=await run(db.from('resources').select('*').order('created_at',{ascending:false}).limit(200));
+  $('#app').innerHTML=`${site.banner_url?`<img src="${e(site.banner_url)}" alt="">`:''}<h1>${e(site.tagline)}</h1>
+  <input id="q" placeholder="Search resources"><select id="c"><option value="">All categories</option>${['XML Preset','Effect','Transition','Color Grading','Other','APK'].map(c=>`<option>${c}</option>`).join('')}</select>
+  <select id="s"><option value="new">Latest</option><option value="top">Most downloaded</option></select><div class="grid" id="list"></div><p>${links(site.links)}</p>`;
+  const draw=()=>{let l=all.filter(r=>r.title.toLowerCase().includes($('#q').value.toLowerCase())&&(!$('#c').value||r.category===$('#c').value));
+    if($('#s').value==='top')l=[...l].sort((a,b)=>b.downloads-a.downloads);
+    $('#list').innerHTML=l.map(card).join('')||'<p>No resources found.</p>'};
+  $('#q').oninput=$('#c').onchange=$('#s').onchange=draw;draw();
+},
+async r(id){
+  const r=await run(db.from('resources').select('*').eq('id',id).single());
+  const apk=r.category==='APK';
+  $('#app').innerHTML=`<div class="card">${r.thumb_url?`<img src="${e(r.thumb_url)}" alt="">`:''}<h2>${e(r.title)}</h2><p>${e(r.description)}</p>
+  <p>Version ${e(r.version)}, ${apk?'APK':'XML'}, ${size(r.file_size)}, ${r.downloads} downloads, uploaded ${new Date(r.created_at).toLocaleDateString()} by ${e(site.name)}</p>
+  ${apk?`<p>⚠️ APK files can harm your phone. Check it before installing.</p><a href="https://www.virustotal.com/gui/file/${e(r.sha256)}" target="_blank" rel="noopener">Look up this file on VirusTotal</a><br>`:''}
+  <button class="main" id="dl">Download</button> <button id="rp">Report</button></div>`;
+  $('#dl').onclick=async()=>{const d=await run(db.storage.from('files').createSignedUrl(r.file_path,60,{download:true}));await db.rpc('record_download',{rid:id});location.href=d.signedUrl};
+  $('#rp').onclick=()=>report('resource',id);
+},
+async u(id){
+  const p=await run(db.from('profiles').select('*').eq('id',id).single());
+  $('#app').innerHTML=`<div class="card">${p.banner_url?`<img src="${e(p.banner_url)}" alt="">`:''}${p.avatar_url?`<img class="av" src="${e(p.avatar_url)}" alt="">`:''}<h2>${e(p.display_name)}</h2><p>@${e(p.username)}, joined ${new Date(p.created_at).toLocaleDateString()}</p><p>${e(p.bio)}</p>${links(p.links)}<p><button id="rp">Report profile</button></p></div>`;
+  $('#rp').onclick=()=>report('profile',id);
+},
+async account(){
+  if(!me)return location.hash='';
+  if(me.status!=='active')return $('#app').innerHTML=`<p>Your account is ${e(me.status)}.</p>`;
+  $('#app').innerHTML=`<form class="card" id="pf"><h2>Your profile</h2><a href="#u/${me.id}">View public profile</a>
+  <label>Username<input name="username" pattern="[a-z0-9_]{3,20}" value="${e(me.username)}" required></label><label>Display name<input name="display_name" value="${e(me.display_name)}"></label>
+  <label>Bio<textarea name="bio" maxlength="300">${e(me.bio)}</textarea></label><label>Social links, one per line: Name https://…<textarea name="links">${e(lines(me.links))}</textarea></label>
+  <label>Avatar<input type="file" name="av" accept="image/*"></label><label>Banner<input type="file" name="bn" accept="image/*"></label><button class="main">Save profile</button></form>`;
+  form('#pf',async f=>{const d={username:f.username.value,display_name:f.display_name.value,bio:f.bio.value,links:parse(f.links.value)};
+    if(f.av.files[0])d.avatar_url=await image(f.av.files[0]);if(f.bn.files[0])d.banner_url=await image(f.bn.files[0]);
+    await run(db.from('profiles').update(d).eq('id',me.id));alert('Profile saved');await load()});
+},
+async admin(edit){
+  if(!admin())return location.hash='';
+  const[rs,us,rp,lg]=await Promise.all([run(db.from('resources').select('*').order('created_at',{ascending:false})),run(db.from('profiles').select('*')),
+    run(db.from('reports').select('*').eq('status','open')),run(db.from('admin_log').select('*').order('id',{ascending:false}).limit(20))]);
+  const x=rs.find(r=>r.id===edit)||{};
+  $('#app').innerHTML=`<h2>Owner dashboard</h2><p>${rs.length} resources, ${us.length} users, ${rs.reduce((n,r)=>n+r.downloads,0)} downloads</p>
+  <form class="card" id="up"><h3>${x.id?'Edit resource':'Upload resource'}</h3><input name="title" placeholder="Title" value="${e(x.title)}" required><textarea name="description" placeholder="Description">${e(x.description)}</textarea>
+  <input name="version" value="${e(x.version||'1.0')}"><select name="category">${['XML Preset','Effect','Transition','Color Grading','Other','APK'].map(c=>`<option ${c===x.category?'selected':''}>${c}</option>`).join('')}</select>
+  ${x.id?'':'<label>XML or APK file, up to 50 MB<input type="file" name="file" accept=".xml,.apk" required></label>'}<label>Thumbnail<input type="file" name="thumb" accept="image/*"></label>
+  <label><input type="checkbox" name="visible" style="width:auto" ${x.visible===false?'':'checked'}> Visible to everyone</label><br><button class="main">${x.id?'Save changes':'Upload resource'}</button></form>
+  <div class="card"><h3>Resources</h3>${rs.map(r=>`<p>${e(r.title)} <a class="btn" href="#admin/${r.id}">Edit</a> <button data-del="${r.id}">Delete</button></p>`).join('')}</div>
+  <div class="card"><h3>Open reports</h3>${rp.map(r=>`<p><a href="#${r.target_type==='profile'?'u':'r'}/${r.target_id}">${e(r.target_type)}</a>: ${e(r.reason)} <button data-done="${r.id}">Resolve</button></p>`).join('')||'<p>None</p>'}</div>
+  <div class="card"><h3>Users</h3>${us.filter(u=>u.role==='USER').map(u=>`<p><a href="#u/${u.id}">@${e(u.username)}</a> (${u.status}) ${['active','suspended','banned'].filter(s=>s!==u.status).map(s=>`<button data-u="${u.id}" data-s="${s}">Set ${s}</button>`).join(' ')} <button data-clear="${u.id}">Clear profile</button></p>`).join('')}</div>
+  <form class="card" id="st"><h3>Website settings</h3><input name="name" value="${e(site.name)}"><input name="tagline" value="${e(site.tagline)}"><textarea name="links" placeholder="Name https://…">${e(lines(site.links))}</textarea>
+  <label>Logo<input type="file" name="logo" accept="image/*"></label><label>Banner<input type="file" name="banner" accept="image/*"></label><button class="main">Save settings</button></form>
+  <div class="card"><h3>Activity log</h3>${lg.map(l=>`<p><small>${new Date(l.at).toLocaleString()}: ${e(l.action)} ${e(l.target)}</small></p>`).join('')}</div>`;
+  form('#up',async f=>{const d={title:f.title.value,description:f.description.value,version:f.version.value,category:f.category.value,visible:f.visible.checked};
+    if(f.thumb.files[0])d.thumb_url=await image(f.thumb.files[0]);
+    if(!x.id){const file=f.file.files[0];
+      if(file.name.toLowerCase().endsWith('.apk')!==(d.category==='APK'))return alert('File type does not match the category');
+      const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+      d.sha256=[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('');d.file_size=file.size;d.file_path=await upload('files',file,'r')}
+    await run(x.id?db.from('resources').update(d).eq('id',x.id):db.from('resources').insert(d));
+    alert('Saved');x.id?location.hash='admin':route()});
+  form('#st',async f=>{const d={name:f.name.value,tagline:f.tagline.value,links:parse(f.links.value)};
+    if(f.logo.files[0])d.logo_url=await image(f.logo.files[0]);if(f.banner.files[0])d.banner_url=await image(f.banner.files[0]);
+    await run(db.from('settings').update(d).eq('id',1));await load()});
+  $('#app').querySelectorAll('button[data-del],button[data-done],button[data-u],button[data-clear]').forEach(b=>b.onclick=async()=>{const d=b.dataset;
+    if(d.del){if(!confirm('Delete this resource?'))return;await run(db.storage.from('files').remove([rs.find(r=>r.id===d.del).file_path]));await run(db.from('resources').delete().eq('id',d.del))}
+    if(d.done)await run(db.from('reports').update({status:'resolved'}).eq('id',d.done));
+    if(d.u)await run(db.rpc('set_status',{uid:d.u,s:d.s}));
+    if(d.clear){if(!confirm('Clear this profile?'))return;await run(db.rpc('clear_profile',{uid:d.clear}))}
+    route()});
+}};
+
+function route(){const[v,id]=location.hash.slice(1).split('/');(views[v]||views.home)(id).catch(()=>$('#app').innerHTML='<p>Could not load this page.</p>')}
+async function load(){
+  const{data:{session}}=await db.auth.getSession();
+  me=session?(await db.from('profiles').select('*').eq('id',session.user.id).single()).data:null;
+  site=(await db.from('settings').select('*').single()).data||site;
+  $('#nav').innerHTML=`<a href="#">${site.logo_url?`<img src="${e(site.logo_url)}" alt="" height="28"> `:''}<b>${e(site.name)}</b></a>${me?'<a href="#account">Profile</a>':''}${admin()?'<a href="#admin">Admin</a>':''}<button id="auth">${me?'Log out':'Continue with Google'}</button>`;
+  $('#auth').onclick=async()=>{if(me){await db.auth.signOut();location.hash='';load()}else db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}})};
+  route();
+}
+onhashchange=route;load();
+</script></body></html>
