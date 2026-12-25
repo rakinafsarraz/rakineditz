@@ -91,7 +91,7 @@ async r(id){
   ${apk?`<p>⚠️ APK files can harm your phone. Check it before installing.</p><a href="https://www.virustotal.com/gui/file/${e(r.sha256)}" target="_blank" rel="noopener">Look up this file on VirusTotal</a><br>`:''}
   <button class="main" id="dl">Download</button> <button id="rp">Report</button></div>`;
   $('#dl').onclick=async()=>{const d=await run(db.storage.from('files').createSignedUrl(r.file_path,60,{download:true}));await db.rpc('record_download',{rid:id});location.href=d.signedUrl};
-  $('#rp').onclick=()=>report('resource',id);
+  $('#dl').onclick=async()=>{const f=await run(db.storage.from('files').download(r.file_path));await db.rpc('record_download',{rid:id});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([f],{type:'application/octet-stream'}));a.download=r.title.replace(/[^\p{L}\p{M}\p{N} _-]/gu,'')+'.'+r.file_path.split('.').pop();a.click()};$('#rp').onclick=()=>report('resource',id);
 },
 async u(id){
   const p=await run(db.from('profiles').select('*').eq('id',id).single());
