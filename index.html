@@ -30,7 +30,18 @@ button,.btn,.card,input,select{transition:transform .25s,border-color .25s}
 a.card:hover{transform:translateY(-3px);border-color:#8B5CF6}
 button:active,.btn:active,a.card:active{transform:scale(.97)}
 input:focus,textarea:focus,select:focus{outline:none;border-color:#8B5CF6}
-  </style><nav id="nav"></nav><main id="app">Loading…</main>
+  </style><script>
+addEventListener('pointerdown',e=>{
+ const b=e.target.closest('button,.btn,a.card,nav a,select');
+ if(!b||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ b.animate([
+  {transform:'scale(1)'},
+  {transform:'scale(.92)',boxShadow:'0 0 24px #8B5CF6'},
+  {transform:'scale(1.03)'},
+  {transform:'scale(1)'}
+ ],{duration:380,easing:'ease-out'});
+});
+  </script><nav id="nav"></nav><main id="app">Loading…</main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // Public values only. Never put the service_role key here.
